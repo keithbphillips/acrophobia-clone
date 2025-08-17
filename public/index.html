@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acrophobia - The Acronym Game</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>🎯 ACROPHOBIA</h1>
+            <p>The Ultimate Acronym Challenge</p>
+        </header>
+
+        <div id="loginScreen" class="screen active">
+            <div class="login-form">
+                <h2>Join the Game</h2>
+                <input type="text" id="playerName" placeholder="Enter your name" maxlength="20">
+                <input type="text" id="roomId" placeholder="Room ID (optional)" maxlength="20">
+                <button id="joinButton">Join Game</button>
+                <div id="loginError" class="error"></div>
+            </div>
+        </div>
+
+        <div id="lobbyScreen" class="screen">
+            <div class="lobby">
+                <div class="room-info">
+                    <h2>Room: <span id="currentRoom"></span></h2>
+                    <p>Players: <span id="playerCount">0</span>/11</p>
+                </div>
+                
+                <div class="players-list">
+                    <h3>Players in Room:</h3>
+                    <ul id="playersList"></ul>
+                </div>
+                
+                <div class="lobby-actions">
+                    <button id="startGameButton" class="host-only" style="display: none;">Start Game</button>
+                    <p class="waiting-message">Waiting for host to start the game...</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameScreen" class="screen">
+            <div class="game-header">
+                <div class="round-info">
+                    <span id="roundNumber">Round 1</span>
+                    <span id="gamePhase">Waiting...</span>
+                </div>
+                <div class="timer">
+                    <span id="timeRemaining">--</span>
+                </div>
+            </div>
+
+            <div class="scores-panel">
+                <h3>Scores</h3>
+                <div id="scoresDisplay"></div>
+            </div>
+
+            <div class="game-content">
+                <div id="submissionPhase" class="phase">
+                    <div class="acronym-display">
+                        <h2>Category: <span id="category"></span></h2>
+                        <div class="acronym">
+                            <span id="acronymLetters"></span>
+                        </div>
+                    </div>
+                    
+                    <div class="submission-form">
+                        <textarea id="submissionInput" placeholder="Type your acronym expansion here..." maxlength="200"></textarea>
+                        <button id="submitButton">Submit</button>
+                        <div class="submission-status"></div>
+                    </div>
+                </div>
+
+                <div id="votingPhase" class="phase" style="display: none;">
+                    <h2>Vote for your favorite!</h2>
+                    <div id="submissionsList" class="submissions-list"></div>
+                </div>
+
+                <div id="resultsPhase" class="phase" style="display: none;">
+                    <h2>Round Results</h2>
+                    <div id="resultsDisplay"></div>
+                </div>
+
+                <div id="faceoffPhase" class="phase" style="display: none;">
+                    <h2>🏆 FINAL FACEOFF! 🏆</h2>
+                    <div class="faceoff-info">
+                        <p>The top two players compete for victory!</p>
+                        <div id="faceoffPlayers"></div>
+                    </div>
+                    <div class="acronym-display">
+                        <h3>Category: <span id="faceoffCategory"></span></h3>
+                        <div class="acronym">
+                            <span id="faceoffAcronym"></span>
+                        </div>
+                    </div>
+                    <div class="submission-form" id="faceoffSubmission">
+                        <textarea id="faceoffInput" placeholder="Final submission..." maxlength="200"></textarea>
+                        <button id="faceoffSubmitButton">Submit Final Answer</button>
+                    </div>
+                    <div id="faceoffVoting" style="display: none;">
+                        <h3>Vote for the winner!</h3>
+                        <div id="faceoffSubmissionsList"></div>
+                    </div>
+                </div>
+
+                <div id="winnerPhase" class="phase" style="display: none;">
+                    <h2>🎉 GAME WINNER! 🎉</h2>
+                    <div id="winnerDisplay"></div>
+                    <button id="newGameButton">New Game</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
