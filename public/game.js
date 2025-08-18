@@ -59,7 +59,7 @@ class AcroMatchGame {
     }
 
     connectSocket() {
-        this.socket = io(window.location.pathname, {
+        this.socket = io('/acromatch/', {
             auth: {
                 sessionToken: this.sessionToken
             },
