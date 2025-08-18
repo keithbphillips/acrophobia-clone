@@ -51,6 +51,9 @@ jspm_packages/
 *.swp
 *.swo
 
+# Database files
+acrophobia.db
+
 # OS generated files
 .DS_Store
 .DS_Store?
