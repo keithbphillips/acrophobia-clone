@@ -53,17 +53,17 @@ const apiLimiter = rateLimit({
     message: { success: false, error: 'Too many requests, please try again later' }
 });
 
-app.use('/acromatch/auth', authLimiter);
-app.use('/acromatch/api', apiLimiter);
+app.use('/auth', authLimiter);
+app.use('/api', apiLimiter);
 
 // Serve static files
-app.use('/acromatch', express.static('public'));
+app.use(express.static('public'));
 
 // Initialize game manager
 const gameManager = new GameManager(io);
 
 // Authentication routes
-app.post('/acromatch/auth/register', async (req, res) => {
+app.post('/auth/register', async (req, res) => {
     try {
         console.log('Registration attempt:', req.body);
         const user = await AuthService.register(req.body);
@@ -82,7 +82,7 @@ app.post('/acromatch/auth/register', async (req, res) => {
     }
 });
 
-app.post('/acromatch/auth/login', async (req, res) => {
+app.post('/auth/login', async (req, res) => {
     try {
         console.log('Login attempt:', req.body);
         const ipAddress = req.ip || req.connection.remoteAddress;
@@ -107,7 +107,7 @@ app.post('/acromatch/auth/login', async (req, res) => {
     }
 });
 
-app.post('/acromatch/auth/logout', authenticateHttp, async (req, res) => {
+app.post('/auth/logout', authenticateHttp, async (req, res) => {
     try {
         const sessionToken = req.headers.authorization || req.session.sessionToken;
         await AuthService.logout(sessionToken);
@@ -122,7 +122,7 @@ app.post('/acromatch/auth/logout', authenticateHttp, async (req, res) => {
 });
 
 // Game routes
-app.get('/acromatch/api/games', authenticateHttp, async (req, res) => {
+app.get('/api/games', authenticateHttp, async (req, res) => {
     try {
         const activeGames = await GameSession.findAll({
             where: { isActive: true },
@@ -155,7 +155,7 @@ app.get('/acromatch/api/games', authenticateHttp, async (req, res) => {
     }
 });
 
-app.get('/acromatch/api/user/profile', authenticateHttp, async (req, res) => {
+app.get('/api/user/profile', authenticateHttp, async (req, res) => {
     try {
         const user = await User.findByPk(req.user.id, {
             attributes: ['id', 'username', 'email', 'gamesPlayed', 'gamesWon', 'totalScore', 'createdAt']
@@ -170,17 +170,13 @@ app.get('/acromatch/api/user/profile', authenticateHttp, async (req, res) => {
 });
 
 // Test route
-app.get('/acromatch/test', (req, res) => {
+app.get('/test', (req, res) => {
     res.json({ status: 'Server is running', timestamp: new Date() });
 });
 
-// Main routes
-app.get('/acromatch/', (req, res) => {
+// Main route
+app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-app.get('/acromatch', (req, res) => {
-    res.redirect('/acromatch/');
 });
 
 // Socket.IO authentication middleware
