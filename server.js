@@ -25,6 +25,9 @@ const io = socketIo(server, {
 
 const PORT = process.env.PORT || 3002;
 
+// Trust proxy for Apache reverse proxy
+app.set('trust proxy', true);
+
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
