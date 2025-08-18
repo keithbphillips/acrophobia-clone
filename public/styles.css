@@ -458,7 +458,7 @@ header p {
     margin: 2rem 0;
 }
 
-.acronym-letters {
+#acronymLetters {
     font-family: 'Fredoka One', cursive;
     font-size: 6rem;
     color: #fff;
@@ -472,6 +472,7 @@ header p {
     animation: acronymPulse 3s ease-in-out infinite, gradientShift 4s ease-in-out infinite;
     margin: 2rem 0;
     text-align: center;
+    display: block;
 }
 
 @keyframes acronymPulse {
@@ -510,8 +511,8 @@ header p {
     margin: 2rem 0;
 }
 
-.submission-input input {
-    flex: 1;
+#submissionInput {
+    width: 100%;
     background: rgba(255,255,255,0.9);
     border: 3px solid transparent;
     padding: 1.2rem 1.5rem;
@@ -520,16 +521,20 @@ header p {
     font-weight: 600;
     color: #333;
     transition: all 0.3s ease;
+    min-height: 100px;
+    resize: vertical;
+    font-family: 'Nunito', sans-serif;
 }
 
-.submission-input input:focus {
+#submissionInput:focus {
     outline: none;
     border-color: #6c5ce7;
     box-shadow: 0 0 0 4px rgba(108,92,231,0.3);
     transform: scale(1.02);
+    background: rgba(255,255,255,1);
 }
 
-.submission-input button {
+#submitButton {
     background: linear-gradient(135deg, #ff6b6b, #ee5a52);
     border: none;
     color: white;
@@ -544,12 +549,13 @@ header p {
     letter-spacing: 1px;
     position: relative;
     overflow: hidden;
+    margin-top: 1rem;
 }
 
-.submission-input button::before {
-    content: '🚀 ';
+#submitButton::before {
+    content: '🚀 SUBMIT ';
     margin-right: 8px;
-    font-size: 1.2em;
+    font-size: 1em;
     animation: rocket 2s ease-in-out infinite;
 }
 
@@ -558,13 +564,13 @@ header p {
     50% { transform: translateX(2px) rotate(5deg); }
 }
 
-.submission-input button:hover:not(:disabled) {
+#submitButton:hover:not(:disabled) {
     transform: translateY(-4px) scale(1.08);
     box-shadow: 0 15px 40px rgba(255,107,107,0.7);
     background: linear-gradient(135deg, #ff5252, #e53935);
 }
 
-.submission-input button:hover:not(:disabled)::before {
+#submitButton:hover:not(:disabled)::before {
     animation: rocketBoost 0.5s ease-in-out infinite;
 }
 
@@ -573,19 +579,19 @@ header p {
     50% { transform: translateX(4px) rotate(10deg); }
 }
 
-.submission-input button:active:not(:disabled) {
+#submitButton:active:not(:disabled) {
     transform: translateY(-2px) scale(1.05);
 }
 
-.submission-input button:disabled {
+#submitButton:disabled {
     opacity: 0.6;
     cursor: not-allowed;
     transform: none;
     background: linear-gradient(135deg, #95a5a6, #7f8c8d);
 }
 
-.submission-input button:disabled::before {
-    content: '✅ ';
+#submitButton:disabled::before {
+    content: '✅ SUBMITTED ';
     animation: none;
 }
 
@@ -784,7 +790,7 @@ header p {
         font-size: 2.5rem;
     }
     
-    .acronym-letters {
+    #acronymLetters {
         font-size: 3.5rem;
         letter-spacing: 0.8rem;
     }
