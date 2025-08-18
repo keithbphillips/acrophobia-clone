@@ -20,14 +20,14 @@ class AcroMatchGame {
     async init() {
         // Check authentication
         if (!this.sessionToken || !this.user) {
-            window.location.href = './acromatch/auth.html';
+            window.location.href = 'auth.html';
             return;
         }
 
         // Validate session
         const isValid = await this.validateSession();
         if (!isValid) {
-            window.location.href = './acromatch/auth.html';
+            window.location.href = 'auth.html';
             return;
         }
 
@@ -38,7 +38,7 @@ class AcroMatchGame {
 
     async validateSession() {
         try {
-            const response = await fetch('./acromatch/api/user/profile', {
+            const response = await fetch('api/user/profile', {
                 headers: {
                     'Authorization': this.sessionToken
                 }
@@ -394,7 +394,7 @@ class AcroMatchGame {
 
     async logout() {
         try {
-            await fetch('./acromatch/auth/logout', {
+            await fetch('auth/logout', {
                 method: 'POST',
                 headers: {
                     'Authorization': this.sessionToken

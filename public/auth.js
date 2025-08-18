@@ -10,7 +10,7 @@ class AuthManager {
         if (this.sessionToken) {
             const isValid = await this.validateSession();
             if (isValid) {
-                window.location.href = './acromatch/';
+                window.location.href = './';
                 return;
             }
         }
@@ -51,7 +51,7 @@ class AuthManager {
         this.clearError('loginError');
 
         try {
-            const response = await fetch('./acromatch/auth/login', {
+            const response = await fetch('auth/login', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -68,7 +68,7 @@ class AuthManager {
                 localStorage.setItem('sessionToken', this.sessionToken);
                 localStorage.setItem('user', JSON.stringify(this.user));
                 
-                window.location.href = './acromatch/';
+                window.location.href = './';
             } else {
                 this.showError('loginError', result.error);
             }
@@ -102,7 +102,7 @@ class AuthManager {
         this.clearError('registerError');
 
         try {
-            const response = await fetch('./acromatch/auth/register', {
+            const response = await fetch('auth/register', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -131,7 +131,7 @@ class AuthManager {
         if (!this.sessionToken) return false;
 
         try {
-            const response = await fetch('./acromatch/api/user/profile', {
+            const response = await fetch('api/user/profile', {
                 headers: {
                     'Authorization': this.sessionToken
                 }
