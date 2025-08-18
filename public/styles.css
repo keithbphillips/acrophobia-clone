@@ -250,15 +250,15 @@ header p {
     font-weight: 500;
 }
 
-/* Room Info - Party Display */
+/* Room Info - Modern Party Display */
 #roomInfo {
-    background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1));
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05));
     backdrop-filter: blur(20px);
-    border-radius: 25px;
-    padding: 2rem;
+    border-radius: 30px;
+    padding: 2.5rem;
     margin-bottom: 2rem;
-    border: 2px solid rgba(255,255,255,0.3);
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    border: 2px solid rgba(255,255,255,0.2);
+    box-shadow: 0 15px 40px rgba(0,0,0,0.25);
 }
 
 .room-header {
@@ -299,22 +299,26 @@ header p {
 .players-list li {
     background: linear-gradient(135deg, #00b894, #00a085);
     color: white;
-    padding: 0.8rem 1.5rem;
-    border-radius: 20px;
+    padding: 1rem 2rem;
+    border-radius: 25px;
     font-weight: 700;
-    box-shadow: 0 4px 15px rgba(0,184,148,0.4);
+    box-shadow: 0 6px 20px rgba(0,184,148,0.3);
     transition: all 0.3s ease;
+    border: 2px solid rgba(255,255,255,0.2);
+    backdrop-filter: blur(10px);
 }
 
 .players-list li::before {
-    content: '👤 ';
-    margin-right: 5px;
+    content: '🎮 ';
+    margin-right: 8px;
+    font-size: 1.1em;
 }
 
 .players-list li.current-user {
-    background: linear-gradient(135deg, #fdcb6e, #e17055);
-    box-shadow: 0 4px 15px rgba(253,203,110,0.4);
+    background: linear-gradient(135deg, #f9ca24, #f0932b);
+    box-shadow: 0 8px 25px rgba(249,202,36,0.4);
     animation: glow 2s ease-in-out infinite alternate;
+    border-color: rgba(255,255,255,0.4);
 }
 
 .players-list li.current-user::before {
@@ -395,32 +399,42 @@ header p {
 
 .acronym-letters {
     font-family: 'Fredoka One', cursive;
-    font-size: 4rem;
+    font-size: 6rem;
     color: #fff;
-    text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
-    letter-spacing: 1rem;
-    background: linear-gradient(135deg, #ff6b6b, #4ecdc4);
+    text-shadow: 4px 4px 8px rgba(0,0,0,0.6);
+    letter-spacing: 1.5rem;
+    background: linear-gradient(135deg, #ff6b6b, #4ecdc4, #45b7d1);
+    background-size: 200% 200%;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
-    animation: pulse 2s ease-in-out infinite;
+    animation: acronymPulse 3s ease-in-out infinite, gradientShift 4s ease-in-out infinite;
+    margin: 2rem 0;
+    text-align: center;
 }
 
-@keyframes pulse {
+@keyframes acronymPulse {
     0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.05); }
+    50% { transform: scale(1.08); }
+}
+
+@keyframes gradientShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
 }
 
 .category-display {
     background: linear-gradient(135deg, #6c5ce7, #a29bfe);
     color: white;
-    padding: 1rem 2rem;
-    border-radius: 20px;
-    font-size: 1.3rem;
-    font-weight: 700;
+    padding: 0.8rem 1.5rem;
+    border-radius: 15px;
+    font-size: 1.1rem;
+    font-weight: 600;
     text-align: center;
-    box-shadow: 0 6px 20px rgba(108,92,231,0.4);
-    margin: 1rem 0;
+    box-shadow: 0 4px 15px rgba(108,92,231,0.3);
+    margin: 1rem 0 2rem 0;
+    display: inline-block;
 }
 
 .category-display::before {
@@ -455,27 +469,63 @@ header p {
 }
 
 .submission-input button {
-    background: linear-gradient(135deg, #00b894, #00a085);
+    background: linear-gradient(135deg, #ff6b6b, #ee5a52);
     border: none;
     color: white;
-    padding: 1.2rem 2rem;
-    border-radius: 20px;
-    font-size: 1.2rem;
-    font-weight: 700;
+    padding: 1.5rem 2.5rem;
+    border-radius: 25px;
+    font-size: 1.3rem;
+    font-weight: 800;
     cursor: pointer;
     transition: all 0.3s ease;
-    box-shadow: 0 6px 20px rgba(0,184,148,0.4);
+    box-shadow: 0 8px 25px rgba(255,107,107,0.5);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    overflow: hidden;
+}
+
+.submission-input button::before {
+    content: '🚀 ';
+    margin-right: 8px;
+    font-size: 1.2em;
+    animation: rocket 2s ease-in-out infinite;
+}
+
+@keyframes rocket {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    50% { transform: translateX(2px) rotate(5deg); }
 }
 
 .submission-input button:hover:not(:disabled) {
-    transform: translateY(-3px) scale(1.05);
-    box-shadow: 0 10px 30px rgba(0,184,148,0.6);
+    transform: translateY(-4px) scale(1.08);
+    box-shadow: 0 15px 40px rgba(255,107,107,0.7);
+    background: linear-gradient(135deg, #ff5252, #e53935);
+}
+
+.submission-input button:hover:not(:disabled)::before {
+    animation: rocketBoost 0.5s ease-in-out infinite;
+}
+
+@keyframes rocketBoost {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    50% { transform: translateX(4px) rotate(10deg); }
+}
+
+.submission-input button:active:not(:disabled) {
+    transform: translateY(-2px) scale(1.05);
 }
 
 .submission-input button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
     transform: none;
+    background: linear-gradient(135deg, #95a5a6, #7f8c8d);
+}
+
+.submission-input button:disabled::before {
+    content: '✅ ';
+    animation: none;
 }
 
 /* Voting Styles */
@@ -674,8 +724,8 @@ header p {
     }
     
     .acronym-letters {
-        font-size: 2.5rem;
-        letter-spacing: 0.5rem;
+        font-size: 3.5rem;
+        letter-spacing: 0.8rem;
     }
     
     .room-controls {
