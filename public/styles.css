@@ -206,6 +206,67 @@ header p {
     font-size: 1.1em;
 }
 
+/* Fancy Start Game Button */
+#startGameButton {
+    background: linear-gradient(135deg, #f9ca24, #f0932b, #eb4d4b);
+    background-size: 200% 200%;
+    animation: startButtonGlow 3s ease-in-out infinite;
+    font-size: 1.4rem;
+    padding: 1.5rem 3rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    box-shadow: 0 10px 30px rgba(249, 202, 36, 0.6);
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+#startGameButton::before {
+    content: '🚀 START GAME 🎯';
+    background: none;
+    margin: 0;
+    font-size: 1em;
+}
+
+#startGameButton::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+    transform: rotate(45deg);
+    animation: shine 2s infinite;
+}
+
+@keyframes startButtonGlow {
+    0% { 
+        background-position: 0% 50%;
+        box-shadow: 0 10px 30px rgba(249, 202, 36, 0.6);
+    }
+    50% { 
+        background-position: 100% 50%;
+        box-shadow: 0 15px 40px rgba(235, 77, 75, 0.8);
+    }
+    100% { 
+        background-position: 0% 50%;
+        box-shadow: 0 10px 30px rgba(249, 202, 36, 0.6);
+    }
+}
+
+@keyframes shine {
+    0% { transform: rotate(45deg) translateX(-100%) translateY(-100%); }
+    50% { transform: rotate(45deg) translateX(100%) translateY(100%); }
+    100% { transform: rotate(45deg) translateX(100%) translateY(100%); }
+}
+
+#startGameButton:hover {
+    transform: translateY(-5px) scale(1.08);
+    box-shadow: 0 20px 50px rgba(249, 202, 36, 0.8);
+    animation: startButtonGlow 1s ease-in-out infinite;
+}
+
 .primary-button:hover, .secondary-button:hover {
     transform: translateY(-5px) scale(1.05);
     box-shadow: 0 12px 30px rgba(108,92,231,0.6);
