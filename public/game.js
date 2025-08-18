@@ -63,10 +63,9 @@ class AcroMatchGame {
             auth: {
                 sessionToken: this.sessionToken
             },
-            transports: ['polling', 'websocket'],
+            transports: ['websocket', 'polling'],
             timeout: 20000,
-            forceNew: true,
-            upgrade: true
+            forceNew: true
         });
 
         this.setupSocketListeners();
