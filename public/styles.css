@@ -49,11 +49,11 @@ body {
     100% { transform: translateX(100%) rotate(360deg); }
 }
 
-/* Header Styles - Super Festive! */
+/* Header Styles - Compact Festive! */
 header {
     background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1));
     backdrop-filter: blur(15px);
-    padding: 2rem 1rem;
+    padding: 1rem;
     text-align: center;
     border-bottom: 3px solid rgba(255, 255, 255, 0.3);
     box-shadow: 0 8px 32px rgba(0,0,0,0.2);
@@ -63,13 +63,13 @@ header {
 
 header h1 {
     font-family: 'Fredoka One', cursive;
-    font-size: 4rem;
+    font-size: 2.8rem;
     color: #fff;
     text-shadow: 
-        3px 3px 0px #ff6b6b,
-        6px 6px 0px #4ecdc4,
-        9px 9px 0px #45b7d1;
-    margin-bottom: 0.5rem;
+        2px 2px 0px #ff6b6b,
+        4px 4px 0px #4ecdc4,
+        6px 6px 0px #45b7d1;
+    margin-bottom: 0.3rem;
     animation: bounce 2s ease-in-out infinite;
 }
 
@@ -147,11 +147,11 @@ header p {
     box-shadow: 0 4px 15px rgba(225,112,85,0.4);
 }
 
-/* Screen Containers */
+/* Screen Containers - Compact */
 .screen {
     flex: 1;
     display: none;
-    padding: 2rem;
+    padding: 1rem;
     position: relative;
     z-index: 5;
 }
@@ -400,20 +400,20 @@ header p {
 
 .game-header {
     text-align: center;
-    margin-bottom: 2rem;
+    margin-bottom: 1rem;
     background: rgba(255,255,255,0.15);
     backdrop-filter: blur(20px);
-    padding: 2rem;
-    border-radius: 25px;
+    padding: 1rem;
+    border-radius: 20px;
     border: 2px solid rgba(255,255,255,0.3);
 }
 
 .game-header h2 {
     font-family: 'Fredoka One', cursive;
-    font-size: 2.5rem;
+    font-size: 1.8rem;
     color: #fff;
     text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
 }
 
 .game-info {
@@ -432,45 +432,45 @@ header p {
     backdrop-filter: blur(10px);
 }
 
-/* Phase Styles */
+/* Phase Styles - Compact */
 .phase {
     display: none;
     background: rgba(255,255,255,0.15);
     backdrop-filter: blur(20px);
     border-radius: 25px;
-    padding: 3rem;
-    margin-bottom: 2rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
     border: 2px solid rgba(255,255,255,0.3);
     box-shadow: 0 15px 35px rgba(0,0,0,0.2);
 }
 
 .phase h3 {
     font-family: 'Fredoka One', cursive;
-    font-size: 2rem;
+    font-size: 1.5rem;
     text-align: center;
     color: #fff;
-    margin-bottom: 2rem;
+    margin-bottom: 1rem;
     text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
 }
 
 .acronym-display {
     text-align: center;
-    margin: 2rem 0;
+    margin: 1rem 0;
 }
 
 #acronymLetters {
     font-family: 'Fredoka One', cursive;
-    font-size: 6rem;
+    font-size: 4rem;
     color: #fff;
-    text-shadow: 4px 4px 8px rgba(0,0,0,0.6);
-    letter-spacing: 1.5rem;
+    text-shadow: 3px 3px 6px rgba(0,0,0,0.6);
+    letter-spacing: 1rem;
     background: linear-gradient(135deg, #ff6b6b, #4ecdc4, #45b7d1);
     background-size: 200% 200%;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
     animation: acronymPulse 3s ease-in-out infinite, gradientShift 4s ease-in-out infinite;
-    margin: 2rem 0;
+    margin: 1rem 0;
     text-align: center;
     display: block;
 }
@@ -791,8 +791,8 @@ header p {
     }
     
     #acronymLetters {
-        font-size: 3.5rem;
-        letter-spacing: 0.8rem;
+        font-size: 2.5rem;
+        letter-spacing: 0.5rem;
     }
     
     .room-controls {
