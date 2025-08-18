@@ -17,12 +17,14 @@ body {
     flex-direction: column;
 }
 
+/* Header Styles */
 header {
     background: rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(10px);
     padding: 1rem;
     text-align: center;
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    position: relative;
 }
 
 header h1 {
@@ -35,8 +37,72 @@ header h1 {
 header p {
     color: rgba(255, 255, 255, 0.9);
     font-size: 1.1rem;
+    margin-bottom: 1rem;
 }
 
+.user-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: white;
+    font-size: 0.9rem;
+    margin-top: 1rem;
+}
+
+.user-stats {
+    opacity: 0.8;
+}
+
+.logout-button {
+    background: rgba(231, 76, 60, 0.8);
+    color: white;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background 0.3s;
+}
+
+.logout-button:hover {
+    background: rgba(231, 76, 60, 1);
+}
+
+.connection-status {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.connection-status.success {
+    background: rgba(46, 204, 113, 0.8);
+    color: white;
+}
+
+.connection-status.warning {
+    background: rgba(241, 196, 15, 0.8);
+    color: #333;
+}
+
+.connection-status.error {
+    background: rgba(231, 76, 60, 0.8);
+    color: white;
+}
+
+/* Error Display */
+.error-display {
+    background: rgba(231, 76, 60, 0.9);
+    color: white;
+    padding: 1rem;
+    text-align: center;
+    font-weight: bold;
+}
+
+/* Screen Management */
 .screen {
     flex: 1;
     display: none;
@@ -49,78 +115,99 @@ header p {
     align-items: center;
 }
 
-.login-form {
-    background: white;
-    padding: 2rem;
-    border-radius: 15px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-    width: 100%;
-    max-width: 400px;
-    text-align: center;
-}
-
-.login-form h2 {
-    margin-bottom: 1.5rem;
-    color: #333;
-}
-
-.login-form input {
-    width: 100%;
-    padding: 0.75rem;
-    margin: 0.5rem 0;
-    border: 2px solid #ddd;
-    border-radius: 8px;
-    font-size: 1rem;
-    transition: border-color 0.3s;
-}
-
-.login-form input:focus {
-    outline: none;
-    border-color: #667eea;
-}
-
-.login-form button {
-    width: 100%;
-    padding: 0.75rem;
-    margin-top: 1rem;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.login-form button:hover {
-    transform: translateY(-2px);
-}
-
-.error {
-    color: #e74c3c;
-    margin-top: 0.5rem;
-    font-size: 0.9rem;
-}
-
-#lobbyScreen {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
+/* Lobby Styles */
 .lobby {
     background: white;
     padding: 2rem;
     border-radius: 15px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     width: 100%;
-    max-width: 500px;
+    max-width: 600px;
     text-align: center;
+}
+
+.room-controls {
+    margin-bottom: 2rem;
+}
+
+.room-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+}
+
+.join-room {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.primary-button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 1rem 2rem;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.2s;
+    font-weight: bold;
+}
+
+.primary-button:hover {
+    transform: translateY(-2px);
+}
+
+.secondary-button {
+    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.secondary-button:hover {
+    transform: translateY(-2px);
+}
+
+.start-button {
+    background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+    color: white;
+    border: none;
+    padding: 1rem 2rem;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: transform 0.2s;
+    font-weight: bold;
+}
+
+.start-button:hover {
+    transform: translateY(-2px);
+}
+
+#roomIdInput {
+    padding: 0.75rem;
+    border: 2px solid #ddd;
+    border-radius: 5px;
+    font-size: 1rem;
+    text-transform: uppercase;
+    width: 120px;
+    text-align: center;
+}
+
+#roomIdInput:focus {
+    outline: none;
+    border-color: #667eea;
 }
 
 .room-info h2 {
     color: #333;
-    margin-bottom: 0.5rem;
+    margin-bottom: 1rem;
 }
 
 .players-list {
@@ -135,29 +222,23 @@ header p {
 #playersList {
     list-style: none;
     padding: 0;
+    max-height: 200px;
+    overflow-y: auto;
 }
 
 #playersList li {
     background: #f8f9fa;
     margin: 0.5rem 0;
-    padding: 0.5rem;
+    padding: 0.75rem;
     border-radius: 5px;
     border-left: 4px solid #667eea;
+    transition: background 0.3s;
 }
 
-.lobby-actions button {
-    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
-    color: white;
-    border: none;
-    padding: 0.75rem 1.5rem;
-    border-radius: 8px;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.lobby-actions button:hover {
-    transform: translateY(-2px);
+#playersList li.current-user {
+    background: #e8f4fd;
+    border-left-color: #007bff;
+    font-weight: bold;
 }
 
 .waiting-message {
@@ -165,6 +246,7 @@ header p {
     font-style: italic;
 }
 
+/* Game Screen Styles */
 #gameScreen {
     flex-direction: column;
     padding: 1rem;
@@ -227,6 +309,11 @@ header p {
     border-radius: 15px;
     padding: 2rem;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+/* Phase Styles */
+.phase {
+    display: none;
 }
 
 .acronym-display {
@@ -296,6 +383,20 @@ header p {
     transform: none;
 }
 
+.submission-status {
+    margin-top: 0.5rem;
+    font-style: italic;
+    color: #666;
+}
+
+/* Voting Styles */
+.voting-instructions {
+    text-align: center;
+    color: #666;
+    margin-bottom: 1rem;
+    font-style: italic;
+}
+
 .submissions-list {
     margin-top: 1rem;
 }
@@ -308,11 +409,13 @@ header p {
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s;
+    position: relative;
 }
 
 .submission-option:hover {
     border-color: #667eea;
     transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .submission-option.selected {
@@ -321,6 +424,12 @@ header p {
     border-color: #667eea;
 }
 
+.submission-option.voted {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Results Styles */
 .results-list {
     margin-top: 1rem;
 }
@@ -346,6 +455,7 @@ header p {
     color: #667eea;
 }
 
+/* Faceoff Styles */
 .faceoff-info {
     text-align: center;
     margin-bottom: 2rem;
@@ -362,6 +472,7 @@ header p {
     margin-top: 0.5rem;
 }
 
+/* Winner Styles */
 .winner-display {
     text-align: center;
     padding: 2rem;
@@ -376,31 +487,163 @@ header p {
     margin: 1rem 0;
 }
 
-#newGameButton {
-    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+/* Auth Styles */
+.auth-container {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    min-height: 80vh;
+}
+
+.auth-container.active {
+    display: flex;
+}
+
+.auth-form {
+    background: white;
+    padding: 2rem;
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 400px;
+}
+
+.auth-form h2 {
+    text-align: center;
+    margin-bottom: 1.5rem;
+    color: #333;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: #333;
+    font-weight: bold;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: border-color 0.3s;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.form-group small {
+    color: #666;
+    font-size: 0.8rem;
+}
+
+.auth-button {
+    width: 100%;
+    padding: 0.75rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
     border: none;
-    padding: 0.75rem 2rem;
     border-radius: 8px;
     font-size: 1rem;
     cursor: pointer;
-    margin-top: 1rem;
     transition: transform 0.2s;
+    margin-top: 1rem;
 }
 
-#newGameButton:hover {
+.auth-button:hover {
     transform: translateY(-2px);
 }
 
-.submission-status {
-    margin-top: 0.5rem;
-    font-style: italic;
+.auth-switch {
+    text-align: center;
+    margin-top: 1rem;
     color: #666;
 }
 
+.auth-switch a {
+    color: #667eea;
+    text-decoration: none;
+}
+
+.auth-switch a:hover {
+    text-decoration: underline;
+}
+
+.error {
+    color: #e74c3c;
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+/* Loading and Overlay Styles */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.overlay-content {
+    background: white;
+    padding: 2rem;
+    border-radius: 15px;
+    text-align: center;
+    max-width: 400px;
+}
+
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    color: white;
+}
+
+.loading-spinner {
+    border: 4px solid rgba(255, 255, 255, 0.3);
+    border-top: 4px solid white;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin-bottom: 1rem;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive Design */
 @media (max-width: 768px) {
     header h1 {
         font-size: 2rem;
+    }
+    
+    .user-info {
+        flex-direction: column;
+        gap: 0.5rem;
     }
     
     .game-header {
@@ -419,5 +662,30 @@ header p {
     
     .game-content {
         padding: 1rem;
+    }
+    
+    .room-actions {
+        gap: 1rem;
+    }
+    
+    .join-room {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    #roomIdInput {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-form, .lobby {
+        margin: 1rem;
+        padding: 1rem;
+    }
+    
+    .primary-button, .secondary-button, .start-button {
+        padding: 0.75rem 1rem;
+        font-size: 0.9rem;
     }
 }

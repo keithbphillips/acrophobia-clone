@@ -1,406 +1,396 @@
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
+const session = require('express-session');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
+// Import our modules
+const { sequelize, User, GameSession, GameParticipant, UserSession } = require('./models');
+const { AuthService, authenticateSocket, authenticateHttp } = require('./auth');
+const { GameManager } = require('./gameManager');
+
 const app = express();
 const server = http.createServer(app);
-const io = socketIo(server);
+const io = socketIo(server, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    },
+    transports: ['websocket', 'polling'],
+    pingTimeout: 60000,
+    pingInterval: 25000
+});
 
 const PORT = process.env.PORT || 3000;
 
+// Middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Session middleware
+app.use(session({
+    secret: process.env.SESSION_SECRET || 'acrophobia-secret-key-change-in-production',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { 
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    }
+}));
+
+// Rate limiting
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 20, // limit each IP to 20 requests per windowMs (increased for testing)
+    message: { success: false, error: 'Too many authentication attempts, please try again later' }
+});
+
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 200,
+    message: { success: false, error: 'Too many requests, please try again later' }
+});
+
+app.use('/auth', authLimiter);
+app.use('/api', apiLimiter);
+
+// Serve static files
 app.use(express.static('public'));
 
+// Initialize game manager
+const gameManager = new GameManager(io);
+
+// Authentication routes
+app.post('/auth/register', async (req, res) => {
+    try {
+        console.log('Registration attempt:', req.body);
+        const user = await AuthService.register(req.body);
+        console.log('User registered successfully:', user.username);
+        res.status(201).json({ 
+            success: true, 
+            message: 'User created successfully',
+            user 
+        });
+    } catch (error) {
+        console.error('Registration error:', error.message);
+        res.status(400).json({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+});
+
+app.post('/auth/login', async (req, res) => {
+    try {
+        console.log('Login attempt:', req.body);
+        const ipAddress = req.ip || req.connection.remoteAddress;
+        const userAgent = req.get('User-Agent');
+        
+        const result = await AuthService.login(req.body, ipAddress, userAgent);
+        
+        req.session.sessionToken = result.sessionToken;
+        req.session.userId = result.user.id;
+        
+        console.log('Login successful for user:', result.user.username);
+        res.json({ 
+            success: true, 
+            ...result 
+        });
+    } catch (error) {
+        console.error('Login error:', error.message);
+        res.status(401).json({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+});
+
+app.post('/auth/logout', authenticateHttp, async (req, res) => {
+    try {
+        const sessionToken = req.headers.authorization || req.session.sessionToken;
+        await AuthService.logout(sessionToken);
+        req.session.destroy();
+        res.json({ success: true, message: 'Logged out successfully' });
+    } catch (error) {
+        res.status(500).json({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+});
+
+// Game routes
+app.get('/api/games', authenticateHttp, async (req, res) => {
+    try {
+        const activeGames = await GameSession.findAll({
+            where: { isActive: true },
+            include: [
+                { 
+                    model: GameParticipant, 
+                    where: { isConnected: true },
+                    required: false,
+                    include: [{ model: User, attributes: ['username'] }]
+                }
+            ],
+            attributes: ['roomId', 'state', 'maxPlayers', 'createdAt']
+        });
+
+        const gameList = activeGames.map(game => ({
+            roomId: game.roomId,
+            state: game.state,
+            playerCount: game.GameParticipants.length,
+            maxPlayers: game.maxPlayers,
+            players: game.GameParticipants.map(p => p.User.username),
+            createdAt: game.createdAt
+        }));
+
+        res.json({ success: true, games: gameList });
+    } catch (error) {
+        res.status(500).json({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+});
+
+app.get('/api/user/profile', authenticateHttp, async (req, res) => {
+    try {
+        const user = await User.findByPk(req.user.id, {
+            attributes: ['id', 'username', 'email', 'gamesPlayed', 'gamesWon', 'totalScore', 'createdAt']
+        });
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+});
+
+// Test route
+app.get('/test', (req, res) => {
+    res.json({ status: 'Server is running', timestamp: new Date() });
+});
+
+// Main route
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-const games = new Map();
-const players = new Map();
+// Socket.IO authentication middleware
+io.use(authenticateSocket);
 
-const GAME_STATES = {
-    WAITING: 'waiting',
-    SUBMITTING: 'submitting', 
-    VOTING: 'voting',
-    RESULTS: 'results',
-    FACEOFF: 'faceoff'
-};
+// Socket.IO connection handling
+io.on('connection', async (socket) => {
+    console.log(`User connected: ${socket.user.username} (${socket.id})`);
 
-const CATEGORIES = [
-    'Sports', 'Food & Drink', 'Movies & TV', 'Music', 'Technology', 'Travel',
-    'Animals', 'Science', 'History', 'Literature', 'Current Events', 'Fashion',
-    'Weather', 'Celebrities', 'Video Games', 'Education', 'Health', 'Politics',
-    'Art', 'Comedy', 'Horror', 'Romance', 'Adventure', 'Mystery'
-];
+    // Update user online status
+    await socket.user.update({ 
+        isOnline: true, 
+        lastSeen: new Date() 
+    });
 
-function generateAcronym() {
-    const length = Math.floor(Math.random() * 5) + 3; // 3-7 letters
-    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let acronym = '';
-    
-    for (let i = 0; i < length; i++) {
-        acronym += letters.charAt(Math.floor(Math.random() * letters.length));
-    }
-    
-    return acronym;
-}
-
-function getRandomCategory() {
-    return CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
-}
-
-function createGame(roomId, hostId) {
-    return {
-        id: roomId,
-        host: hostId,
-        players: new Map(),
-        state: GAME_STATES.WAITING,
-        round: 0,
-        currentAcronym: '',
-        currentCategory: '',
-        submissions: new Map(),
-        votes: new Map(),
-        scores: new Map(),
-        timeLimit: 90,
-        timer: null,
-        maxPlayers: 11,
-        targetScore: 30,
-        faceoffPlayers: []
+    // Heartbeat system
+    let heartbeatInterval;
+    const startHeartbeat = () => {
+        heartbeatInterval = setInterval(() => {
+            socket.emit('ping');
+        }, 30000);
     };
-}
 
-function startSubmissionPhase(game) {
-    game.state = GAME_STATES.SUBMITTING;
-    game.round++;
-    game.currentAcronym = generateAcronym();
-    game.currentCategory = getRandomCategory();
-    game.submissions.clear();
-    game.votes.clear();
-    
-    game.timeLimit = game.currentAcronym.length <= 5 ? 90 : 120;
-    
-    io.to(game.id).emit('submissionPhase', {
-        acronym: game.currentAcronym,
-        category: game.currentCategory,
-        timeLimit: game.timeLimit,
-        round: game.round
+    socket.on('pong', async () => {
+        await socket.user.update({ lastSeen: new Date() });
     });
-    
-    game.timer = setTimeout(() => {
-        startVotingPhase(game);
-    }, game.timeLimit * 1000);
-}
 
-function startVotingPhase(game) {
-    if (game.timer) {
-        clearTimeout(game.timer);
-        game.timer = null;
-    }
-    
-    if (game.submissions.size < 2) {
-        startSubmissionPhase(game);
-        return;
-    }
-    
-    game.state = GAME_STATES.VOTING;
-    
-    const anonymousSubmissions = Array.from(game.submissions.entries()).map(([playerId, submission], index) => ({
-        id: index,
-        text: submission,
-        playerId: playerId
-    }));
-    
-    io.to(game.id).emit('votingPhase', {
-        submissions: anonymousSubmissions.map(s => ({ id: s.id, text: s.text }))
-    });
-    
-    game.timer = setTimeout(() => {
-        calculateResults(game, anonymousSubmissions);
-    }, 30000);
-}
+    startHeartbeat();
 
-function calculateResults(game, submissions) {
-    if (game.timer) {
-        clearTimeout(game.timer);
-        game.timer = null;
-    }
-    
-    const voteCounts = new Map();
-    submissions.forEach(sub => voteCounts.set(sub.id, 0));
-    
-    game.votes.forEach(voteId => {
-        if (voteCounts.has(voteId)) {
-            voteCounts.set(voteId, voteCounts.get(voteId) + 1);
-        }
-    });
-    
-    let maxVotes = 0;
-    let winners = [];
-    
-    voteCounts.forEach((votes, submissionId) => {
-        if (votes > maxVotes) {
-            maxVotes = votes;
-            winners = [submissionId];
-        } else if (votes === maxVotes) {
-            winners.push(submissionId);
-        }
-    });
-    
-    const results = submissions.map(sub => ({
-        player: game.players.get(sub.playerId)?.name || 'Unknown',
-        text: sub.text,
-        votes: voteCounts.get(sub.id),
-        winner: winners.includes(sub.id)
-    }));
-    
-    winners.forEach(winnerId => {
-        const winner = submissions.find(s => s.id === winnerId);
-        if (winner) {
-            const currentScore = game.scores.get(winner.playerId) || 0;
-            game.scores.set(winner.playerId, currentScore + maxVotes);
-        }
-    });
-    
-    game.state = GAME_STATES.RESULTS;
-    
-    io.to(game.id).emit('results', {
-        results,
-        scores: Object.fromEntries(
-            Array.from(game.scores.entries()).map(([id, score]) => [
-                game.players.get(id)?.name || 'Unknown',
-                score
-            ])
-        )
-    });
-    
-    const topPlayers = Array.from(game.scores.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 2);
-    
-    if (topPlayers.length >= 2 && topPlayers[0][1] >= game.targetScore) {
-        setTimeout(() => startFaceoff(game, topPlayers), 5000);
-    } else {
-        setTimeout(() => startSubmissionPhase(game), 5000);
-    }
-}
+    // Game event handlers
+    socket.on('createGame', async (data) => {
+        try {
+            console.log(`User ${socket.user.username} attempting to create game with data:`, data);
+            const { roomId } = data;
+            const gameSession = await gameManager.createGame(socket.user.id, roomId);
+            
+            socket.join(roomId);
+            socket.emit('gameCreated', { 
+                roomId: gameSession.roomId,
+                isHost: true 
+            });
+            
+            // Emit updated player list
+            const participants = await GameParticipant.findAll({
+                where: { gameSessionId: gameSession.id, isConnected: true },
+                include: [{ model: User, attributes: ['username'] }]
+            });
 
-function startFaceoff(game, topPlayers) {
-    game.state = GAME_STATES.FACEOFF;
-    game.faceoffPlayers = topPlayers.map(([id]) => id);
-    game.submissions.clear();
-    game.votes.clear();
-    
-    game.currentAcronym = generateAcronym();
-    game.currentCategory = getRandomCategory();
-    
-    io.to(game.id).emit('faceoffPhase', {
-        acronym: game.currentAcronym,
-        category: game.currentCategory,
-        players: game.faceoffPlayers.map(id => game.players.get(id)?.name || 'Unknown')
-    });
-    
-    game.timer = setTimeout(() => {
-        endFaceoff(game);
-    }, 120000);
-}
+            io.to(roomId).emit('playerUpdate', {
+                players: participants.map(p => p.User.username),
+                playerCount: participants.length
+            });
 
-function endFaceoff(game) {
-    if (game.timer) {
-        clearTimeout(game.timer);
-        game.timer = null;
-    }
-    
-    const submissions = Array.from(game.submissions.entries()).map(([playerId, submission], index) => ({
-        id: index,
-        text: submission,
-        playerId: playerId
-    }));
-    
-    const voteCounts = new Map();
-    submissions.forEach(sub => voteCounts.set(sub.id, 0));
-    
-    game.votes.forEach(voteId => {
-        if (voteCounts.has(voteId)) {
-            voteCounts.set(voteId, voteCounts.get(voteId) + 1);
-        }
-    });
-    
-    let winner = null;
-    let maxVotes = -1;
-    
-    submissions.forEach(sub => {
-        const votes = voteCounts.get(sub.id) || 0;
-        if (votes > maxVotes) {
-            maxVotes = votes;
-            winner = sub.playerId;
-        }
-    });
-    
-    io.to(game.id).emit('gameWinner', {
-        winner: game.players.get(winner)?.name || 'Unknown',
-        finalScores: Object.fromEntries(
-            Array.from(game.scores.entries()).map(([id, score]) => [
-                game.players.get(id)?.name || 'Unknown',
-                score
-            ])
-        )
-    });
-    
-    setTimeout(() => {
-        game.state = GAME_STATES.WAITING;
-        game.round = 0;
-        game.scores.clear();
-        game.submissions.clear();
-        game.votes.clear();
-        io.to(game.id).emit('gameReset');
-    }, 10000);
-}
+            console.log(`Game created successfully: ${roomId}`);
 
-io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
-    
-    socket.on('joinGame', (data) => {
-        const { playerName, roomId } = data;
-        
-        if (!playerName || playerName.trim().length === 0) {
-            socket.emit('error', 'Invalid player name');
-            return;
-        }
-        
-        let game = games.get(roomId);
-        
-        if (!game) {
-            game = createGame(roomId, socket.id);
-            games.set(roomId, game);
-        }
-        
-        if (game.players.size >= game.maxPlayers) {
-            socket.emit('error', 'Game is full');
-            return;
-        }
-        
-        const nameExists = Array.from(game.players.values()).some(p => p.name === playerName.trim());
-        if (nameExists) {
-            socket.emit('error', 'Name already taken');
-            return;
-        }
-        
-        const player = {
-            id: socket.id,
-            name: playerName.trim(),
-            roomId: roomId
-        };
-        
-        game.players.set(socket.id, player);
-        players.set(socket.id, player);
-        socket.join(roomId);
-        
-        socket.emit('joinedGame', {
-            roomId: roomId,
-            playerName: playerName.trim(),
-            isHost: socket.id === game.host
-        });
-        
-        io.to(roomId).emit('playerUpdate', {
-            players: Array.from(game.players.values()).map(p => p.name),
-            playerCount: game.players.size
-        });
-    });
-    
-    socket.on('startGame', () => {
-        const player = players.get(socket.id);
-        if (!player) return;
-        
-        const game = games.get(player.roomId);
-        if (!game || game.host !== socket.id || game.state !== GAME_STATES.WAITING) return;
-        
-        if (game.players.size < 2) {
-            socket.emit('error', 'Need at least 2 players to start');
-            return;
-        }
-        
-        startSubmissionPhase(game);
-    });
-    
-    socket.on('submitAcro', (submission) => {
-        const player = players.get(socket.id);
-        if (!player) return;
-        
-        const game = games.get(player.roomId);
-        if (!game || (game.state !== GAME_STATES.SUBMITTING && game.state !== GAME_STATES.FACEOFF)) return;
-        
-        if (game.state === GAME_STATES.FACEOFF && !game.faceoffPlayers.includes(socket.id)) {
-            return;
-        }
-        
-        if (!submission || submission.trim().length === 0) return;
-        
-        game.submissions.set(socket.id, submission.trim());
-        
-        socket.emit('submissionReceived');
-        
-        if (game.state === GAME_STATES.SUBMITTING && game.submissions.size === game.players.size) {
-            startVotingPhase(game);
-        } else if (game.state === GAME_STATES.FACEOFF && game.submissions.size === game.faceoffPlayers.length) {
-            endFaceoff(game);
+        } catch (error) {
+            console.error('Error creating game:', error);
+            socket.emit('error', error.message);
         }
     });
-    
-    socket.on('vote', (submissionId) => {
-        const player = players.get(socket.id);
-        if (!player) return;
-        
-        const game = games.get(player.roomId);
-        if (!game || (game.state !== GAME_STATES.VOTING && game.state !== GAME_STATES.FACEOFF)) return;
-        
-        if (game.state === GAME_STATES.FACEOFF && game.faceoffPlayers.includes(socket.id)) {
-            return;
-        }
-        
-        const playerSubmittedThisId = Array.from(game.submissions.entries())
-            .find(([playerId]) => playerId === socket.id);
-        
-        if (playerSubmittedThisId) {
-            const submissions = Array.from(game.submissions.entries());
-            const submissionIndex = submissions.findIndex(([playerId]) => playerId === socket.id);
-            if (submissionIndex === submissionId) {
+
+    socket.on('joinGame', async (data) => {
+        try {
+            const { roomId } = data;
+            
+            const gameSession = await GameSession.findOne({
+                where: { roomId, isActive: true }
+            });
+
+            if (!gameSession) {
+                socket.emit('error', 'Game not found');
                 return;
             }
+
+            await gameManager.joinGame(gameSession.id, socket.user.id, socket.id);
+            
+            socket.join(roomId);
+            socket.emit('joinedGame', {
+                roomId,
+                playerName: socket.user.username,
+                isHost: gameSession.hostId === socket.user.id
+            });
+
+            // Emit updated player list
+            const participants = await GameParticipant.findAll({
+                where: { gameSessionId: gameSession.id, isConnected: true },
+                include: [{ model: User, attributes: ['username'] }]
+            });
+
+            io.to(roomId).emit('playerUpdate', {
+                players: participants.map(p => p.User.username),
+                playerCount: participants.length
+            });
+
+        } catch (error) {
+            socket.emit('error', error.message);
         }
-        
-        game.votes.set(socket.id, submissionId);
-        socket.emit('voteReceived');
     });
-    
-    socket.on('disconnect', () => {
-        console.log('User disconnected:', socket.id);
-        
-        const player = players.get(socket.id);
-        if (player) {
-            const game = games.get(player.roomId);
-            if (game) {
-                game.players.delete(socket.id);
-                
-                if (game.players.size === 0) {
-                    if (game.timer) clearTimeout(game.timer);
-                    games.delete(player.roomId);
-                } else {
-                    if (game.host === socket.id) {
-                        game.host = game.players.keys().next().value;
-                    }
-                    
-                    io.to(player.roomId).emit('playerUpdate', {
-                        players: Array.from(game.players.values()).map(p => p.name),
-                        playerCount: game.players.size
-                    });
-                }
+
+    socket.on('startGame', async (data) => {
+        try {
+            const { roomId } = data;
+            await gameManager.startGame(roomId, socket.user.id);
+        } catch (error) {
+            socket.emit('error', error.message);
+        }
+    });
+
+    socket.on('submitAcro', async (data) => {
+        try {
+            const { roomId, submission } = data;
+            await gameManager.submitAcro(roomId, socket.user.id, submission);
+            socket.emit('submissionReceived');
+        } catch (error) {
+            socket.emit('error', error.message);
+        }
+    });
+
+    socket.on('vote', async (data) => {
+        try {
+            const { roomId, submissionId } = data;
+            await gameManager.vote(roomId, socket.user.id, submissionId);
+            socket.emit('voteReceived');
+        } catch (error) {
+            socket.emit('error', error.message);
+        }
+    });
+
+    socket.on('reconnectToGame', async (data) => {
+        try {
+            const { roomId } = data;
+            
+            // Find user's active participation
+            const participant = await GameParticipant.findOne({
+                where: { userId: socket.user.id, isConnected: false },
+                include: [{ 
+                    model: GameSession, 
+                    where: { roomId, isActive: true } 
+                }]
+            });
+
+            if (participant) {
+                await participant.update({ 
+                    socketId: socket.id, 
+                    isConnected: true,
+                    lastActivity: new Date()
+                });
+
+                socket.join(roomId);
+                socket.emit('reconnected', {
+                    roomId,
+                    gameState: participant.GameSession.state,
+                    currentScore: participant.currentScore
+                });
+
+                // Emit current game state based on phase
+                // ... (implementation details)
             }
-            players.delete(socket.id);
+
+        } catch (error) {
+            socket.emit('error', error.message);
+        }
+    });
+
+    socket.on('disconnect', async (reason) => {
+        console.log(`User disconnected: ${socket.user.username} (${reason})`);
+        
+        clearInterval(heartbeatInterval);
+        
+        // Update user offline status
+        await socket.user.update({ 
+            isOnline: false, 
+            lastSeen: new Date() 
+        });
+
+        // Handle game disconnection
+        const participant = await GameParticipant.findOne({
+            where: { userId: socket.user.id, socketId: socket.id, isConnected: true },
+            include: [{ model: GameSession }]
+        });
+
+        if (participant && participant.GameSession) {
+            await gameManager.leaveGame(participant.GameSession.roomId, socket.user.id);
         }
     });
 });
 
-server.listen(PORT, () => {
-    console.log(`Acrophobia server running on port ${PORT}`);
-});
+// Initialize database and start server
+async function startServer() {
+    try {
+        // Sync database
+        await sequelize.authenticate();
+        console.log('Database connection established successfully.');
+        
+        await sequelize.sync({ alter: true });
+        console.log('Database synchronized.');
+
+        // Clean up expired sessions on startup
+        await AuthService.cleanupExpiredSessions();
+
+        // Start server
+        server.listen(PORT, () => {
+            console.log(`AcroMatch server running on port ${PORT}`);
+        });
+
+        // Set up periodic cleanup
+        setInterval(async () => {
+            await AuthService.cleanupExpiredSessions();
+        }, 60 * 60 * 1000); // Every hour
+
+    } catch (error) {
+        console.error('Unable to start server:', error);
+        process.exit(1);
+    }
+}
+
+startServer();

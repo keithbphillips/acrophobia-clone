@@ -1,37 +1,242 @@
-class AcrophobiaGame {
+class AcroMatchGame {
     constructor() {
-        this.socket = io();
-        this.currentScreen = 'login';
+        this.sessionToken = localStorage.getItem('sessionToken');
+        this.user = JSON.parse(localStorage.getItem('user') || 'null');
+        this.socket = null;
+        this.currentScreen = 'lobby';
         this.isHost = false;
         this.currentPhase = null;
         this.timer = null;
         this.hasSubmitted = false;
         this.hasVoted = false;
         this.isFaceoffPlayer = false;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.heartbeatInterval = null;
         
-        this.initializeElements();
-        this.setupEventListeners();
-        this.setupSocketListeners();
+        this.init();
     }
     
+    async init() {
+        // Check authentication
+        if (!this.sessionToken || !this.user) {
+            window.location.href = '/auth.html';
+            return;
+        }
+
+        // Validate session
+        const isValid = await this.validateSession();
+        if (!isValid) {
+            window.location.href = '/auth.html';
+            return;
+        }
+
+        this.initializeElements();
+        this.setupEventListeners();
+        this.connectSocket();
+    }
+
+    async validateSession() {
+        try {
+            const response = await fetch('/api/user/profile', {
+                headers: {
+                    'Authorization': this.sessionToken
+                }
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                this.user = result.user;
+                localStorage.setItem('user', JSON.stringify(this.user));
+                return true;
+            }
+        } catch (error) {
+            console.error('Session validation error:', error);
+        }
+
+        this.logout();
+        return false;
+    }
+
+    connectSocket() {
+        this.socket = io({
+            auth: {
+                sessionToken: this.sessionToken
+            },
+            transports: ['websocket', 'polling'],
+            timeout: 20000,
+            forceNew: true
+        });
+
+        this.setupSocketListeners();
+    }
+
+    setupSocketListeners() {
+        this.socket.on('connect', () => {
+            console.log('Connected to server');
+            this.reconnectAttempts = 0;
+            this.showConnectionStatus('Connected', 'success');
+            this.startHeartbeat();
+        });
+
+        this.socket.on('connect_error', (error) => {
+            console.error('Connection error:', error);
+            this.showConnectionStatus('Connection failed', 'error');
+            
+            if (error.message === 'Authentication required' || 
+                error.message === 'Invalid or expired session') {
+                this.logout();
+                return;
+            }
+
+            this.handleReconnect();
+        });
+
+        this.socket.on('disconnect', (reason) => {
+            console.log('Disconnected:', reason);
+            this.showConnectionStatus('Disconnected', 'warning');
+            this.stopHeartbeat();
+            
+            if (reason === 'io server disconnect') {
+                // Server disconnected us, try to reconnect
+                this.handleReconnect();
+            }
+        });
+
+        this.socket.on('error', (message) => {
+            this.showError(message);
+        });
+
+        this.socket.on('ping', () => {
+            this.socket.emit('pong');
+        });
+
+        // Game event listeners
+        this.socket.on('gameCreated', (data) => {
+            console.log('Game created event received:', data);
+            this.elements.currentRoom.textContent = data.roomId;
+            this.isHost = data.isHost;
+            this.updateHostControls();
+            this.showRoomInfo();
+            this.showScreen('lobby');
+            console.log('Updated room info, current screen:', this.currentScreen);
+        });
+
+        this.socket.on('joinedGame', (data) => {
+            this.elements.currentRoom.textContent = data.roomId;
+            this.isHost = data.isHost;
+            this.updateHostControls();
+            this.showRoomInfo();
+            this.showScreen('lobby');
+        });
+
+        this.socket.on('playerUpdate', (data) => {
+            this.updatePlayersList(data.players);
+            this.elements.playerCount.textContent = data.playerCount;
+        });
+
+        this.socket.on('submissionPhase', (data) => {
+            console.log('Submission phase event received:', data);
+            this.startSubmissionPhase(data);
+        });
+
+        this.socket.on('votingPhase', (data) => {
+            console.log('Voting phase event received:', data);
+            this.startVotingPhase(data);
+        });
+
+        this.socket.on('results', (data) => {
+            this.showResults(data);
+        });
+
+        this.socket.on('faceoffPhase', (data) => {
+            this.startFaceoffPhase(data);
+        });
+
+        this.socket.on('gameWinner', (data) => {
+            this.showWinner(data);
+        });
+
+        this.socket.on('gameEnded', (data) => {
+            this.showError(`Game ended: ${data.reason}`);
+            this.resetToLobby();
+        });
+
+        this.socket.on('reconnected', (data) => {
+            this.showConnectionStatus('Reconnected successfully', 'success');
+            // Restore game state based on current phase
+            this.restoreGameState(data);
+        });
+
+        this.socket.on('submissionReceived', () => {
+            this.elements.submitButton.textContent = 'Submitted!';
+            this.elements.submitButton.disabled = true;
+            this.elements.submissionInput.disabled = true;
+            this.hasSubmitted = true;
+            this.updateSubmissionStatus('Submission received! Waiting for other players...');
+        });
+
+        this.socket.on('voteReceived', () => {
+            this.hasVoted = true;
+            document.querySelectorAll('.submission-option').forEach(option => {
+                option.style.pointerEvents = 'none';
+                option.classList.add('voted');
+            });
+        });
+    }
+
+    handleReconnect() {
+        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+            this.showError('Unable to reconnect. Please refresh the page.');
+            return;
+        }
+
+        this.reconnectAttempts++;
+        this.showConnectionStatus(`Reconnecting... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`, 'warning');
+
+        setTimeout(() => {
+            this.connectSocket();
+        }, Math.pow(2, this.reconnectAttempts) * 1000); // Exponential backoff
+    }
+
+    startHeartbeat() {
+        this.heartbeatInterval = setInterval(() => {
+            if (this.socket && this.socket.connected) {
+                this.socket.emit('heartbeat', { timestamp: Date.now() });
+            }
+        }, 30000);
+    }
+
+    stopHeartbeat() {
+        if (this.heartbeatInterval) {
+            clearInterval(this.heartbeatInterval);
+            this.heartbeatInterval = null;
+        }
+    }
+
     initializeElements() {
         this.elements = {
+            // User info
+            userInfo: document.getElementById('userInfo'),
+            username: document.getElementById('username'),
+            userStats: document.getElementById('userStats'),
+            logoutButton: document.getElementById('logoutButton'),
+            
+            // Connection status
+            connectionStatus: document.getElementById('connectionStatus'),
+            
             // Screens
-            loginScreen: document.getElementById('loginScreen'),
             lobbyScreen: document.getElementById('lobbyScreen'),
             gameScreen: document.getElementById('gameScreen'),
-            
-            // Login elements
-            playerNameInput: document.getElementById('playerName'),
-            roomIdInput: document.getElementById('roomId'),
-            joinButton: document.getElementById('joinButton'),
-            loginError: document.getElementById('loginError'),
             
             // Lobby elements
             currentRoom: document.getElementById('currentRoom'),
             playerCount: document.getElementById('playerCount'),
             playersList: document.getElementById('playersList'),
             startGameButton: document.getElementById('startGameButton'),
+            createRoomButton: document.getElementById('createRoomButton'),
+            joinRoomButton: document.getElementById('joinRoomButton'),
+            roomIdInput: document.getElementById('roomIdInput'),
             
             // Game elements
             roundNumber: document.getElementById('roundNumber'),
@@ -45,6 +250,7 @@ class AcrophobiaGame {
             acronymLetters: document.getElementById('acronymLetters'),
             submissionInput: document.getElementById('submissionInput'),
             submitButton: document.getElementById('submitButton'),
+            submissionStatus: document.getElementById('submissionStatus'),
             
             // Voting phase
             votingPhase: document.getElementById('votingPhase'),
@@ -61,151 +267,120 @@ class AcrophobiaGame {
             faceoffPlayers: document.getElementById('faceoffPlayers'),
             faceoffInput: document.getElementById('faceoffInput'),
             faceoffSubmitButton: document.getElementById('faceoffSubmitButton'),
-            faceoffSubmission: document.getElementById('faceoffSubmission'),
-            faceoffVoting: document.getElementById('faceoffVoting'),
-            faceoffSubmissionsList: document.getElementById('faceoffSubmissionsList'),
             
             // Winner phase
             winnerPhase: document.getElementById('winnerPhase'),
             winnerDisplay: document.getElementById('winnerDisplay'),
-            newGameButton: document.getElementById('newGameButton')
+            newGameButton: document.getElementById('newGameButton'),
+            
+            // Error display
+            errorDisplay: document.getElementById('errorDisplay')
         };
+
+        // Update user info
+        if (this.elements.username) {
+            this.elements.username.textContent = this.user.username;
+        }
+        if (this.elements.userStats) {
+            this.elements.userStats.textContent = 
+                `Games: ${this.user.gamesPlayed} | Wins: ${this.user.gamesWon} | Score: ${this.user.totalScore}`;
+        }
     }
-    
+
     setupEventListeners() {
-        this.elements.joinButton.addEventListener('click', () => this.joinGame());
-        this.elements.playerNameInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.joinGame();
-        });
-        this.elements.roomIdInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.joinGame();
-        });
-        
-        this.elements.startGameButton.addEventListener('click', () => this.startGame());
-        
-        this.elements.submitButton.addEventListener('click', () => this.submitAcro());
-        this.elements.submissionInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && e.ctrlKey) this.submitAcro();
-        });
-        
-        this.elements.faceoffSubmitButton.addEventListener('click', () => this.submitFaceoffAcro());
-        this.elements.faceoffInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && e.ctrlKey) this.submitFaceoffAcro();
-        });
-        
-        this.elements.newGameButton.addEventListener('click', () => this.resetToLobby());
-    }
-    
-    setupSocketListeners() {
-        this.socket.on('connect', () => {
-            console.log('Connected to server');
-        });
-        
-        this.socket.on('error', (message) => {
-            this.showError(message);
-        });
-        
-        this.socket.on('joinedGame', (data) => {
-            this.elements.currentRoom.textContent = data.roomId;
-            this.isHost = data.isHost;
-            this.updateHostControls();
-            this.showScreen('lobby');
-        });
-        
-        this.socket.on('playerUpdate', (data) => {
-            this.updatePlayersList(data.players);
-            this.elements.playerCount.textContent = data.playerCount;
-        });
-        
-        this.socket.on('submissionPhase', (data) => {
-            this.startSubmissionPhase(data);
-        });
-        
-        this.socket.on('votingPhase', (data) => {
-            this.startVotingPhase(data);
-        });
-        
-        this.socket.on('results', (data) => {
-            this.showResults(data);
-        });
-        
-        this.socket.on('faceoffPhase', (data) => {
-            this.startFaceoffPhase(data);
-        });
-        
-        this.socket.on('gameWinner', (data) => {
-            this.showWinner(data);
-        });
-        
-        this.socket.on('gameReset', () => {
-            this.resetToLobby();
-        });
-        
-        this.socket.on('submissionReceived', () => {
-            this.elements.submitButton.textContent = 'Submitted!';
-            this.elements.submitButton.disabled = true;
-            this.elements.submissionInput.disabled = true;
-            this.hasSubmitted = true;
-            document.querySelector('.submission-status').textContent = 'Submission received! Waiting for other players...';
-        });
-        
-        this.socket.on('voteReceived', () => {
-            this.hasVoted = true;
-            document.querySelectorAll('.submission-option').forEach(option => {
-                option.style.pointerEvents = 'none';
+        if (this.elements.logoutButton) {
+            this.elements.logoutButton.addEventListener('click', () => this.logout());
+        }
+
+        if (this.elements.createRoomButton) {
+            console.log('Create room button found, adding event listener');
+            this.elements.createRoomButton.addEventListener('click', () => {
+                console.log('Create room button clicked!');
+                this.createRoom();
             });
-        });
+        } else {
+            console.error('Create room button not found!');
+        }
+
+        if (this.elements.joinRoomButton) {
+            this.elements.joinRoomButton.addEventListener('click', () => this.joinRoom());
+        }
+
+        if (this.elements.roomIdInput) {
+            this.elements.roomIdInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') this.joinRoom();
+            });
+        }
+
+        if (this.elements.startGameButton) {
+            console.log('Start game button found, adding event listener');
+            this.elements.startGameButton.addEventListener('click', () => {
+                console.log('Start game button clicked!');
+                this.startGame();
+            });
+        } else {
+            console.error('Start game button not found!');
+        }
+
+        if (this.elements.submitButton) {
+            this.elements.submitButton.addEventListener('click', () => this.submitAcro());
+        }
+
+        if (this.elements.submissionInput) {
+            this.elements.submissionInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && e.ctrlKey) this.submitAcro();
+            });
+        }
+
+        if (this.elements.newGameButton) {
+            this.elements.newGameButton.addEventListener('click', () => this.resetToLobby());
+        }
     }
-    
-    joinGame() {
-        const playerName = this.elements.playerNameInput.value.trim();
-        const roomId = this.elements.roomIdInput.value.trim() || this.generateRoomId();
-        
-        if (!playerName) {
-            this.showError('Please enter your name');
+
+    createRoom() {
+        const roomId = this.generateRoomId();
+        console.log('Creating room with ID:', roomId);
+        this.socket.emit('createGame', { roomId });
+    }
+
+    joinRoom() {
+        const roomId = this.elements.roomIdInput.value.trim().toUpperCase();
+        if (!roomId) {
+            this.showError('Please enter a room ID');
             return;
         }
-        
-        this.socket.emit('joinGame', { playerName, roomId });
+        this.socket.emit('joinGame', { roomId });
     }
-    
+
     generateRoomId() {
         return Math.random().toString(36).substring(2, 8).toUpperCase();
     }
-    
+
     startGame() {
-        this.socket.emit('startGame');
+        const roomId = this.elements.currentRoom.textContent;
+        console.log('Starting game for room:', roomId);
+        console.log('Socket connected:', this.socket.connected);
+        this.socket.emit('startGame', { roomId });
+        console.log('Start game event emitted');
     }
-    
+
     submitAcro() {
         const submission = this.elements.submissionInput.value.trim();
         
         if (!submission) {
-            alert('Please enter your acronym expansion');
+            this.showError('Please enter your acronym expansion');
             return;
         }
-        
-        this.socket.emit('submitAcro', submission);
+
+        const roomId = this.elements.currentRoom.textContent;
+        this.socket.emit('submitAcro', { roomId, submission });
     }
-    
-    submitFaceoffAcro() {
-        const submission = this.elements.faceoffInput.value.trim();
-        
-        if (!submission) {
-            alert('Please enter your final submission');
-            return;
-        }
-        
-        this.socket.emit('submitAcro', submission);
-        this.elements.faceoffSubmitButton.textContent = 'Submitted!';
-        this.elements.faceoffSubmitButton.disabled = true;
-        this.elements.faceoffInput.disabled = true;
-    }
-    
+
     vote(submissionId) {
         if (this.hasVoted) return;
         
-        this.socket.emit('vote', submissionId);
+        const roomId = this.elements.currentRoom.textContent;
+        this.socket.emit('vote', { roomId, submissionId });
         
         document.querySelectorAll('.submission-option').forEach(option => {
             option.classList.remove('selected');
@@ -216,45 +391,134 @@ class AcrophobiaGame {
             selectedOption.classList.add('selected');
         }
     }
-    
+
+    async logout() {
+        try {
+            await fetch('/auth/logout', {
+                method: 'POST',
+                headers: {
+                    'Authorization': this.sessionToken
+                }
+            });
+        } catch (error) {
+            console.error('Logout error:', error);
+        }
+
+        localStorage.removeItem('sessionToken');
+        localStorage.removeItem('user');
+        
+        if (this.socket) {
+            this.socket.disconnect();
+        }
+        
+        window.location.href = '/auth.html';
+    }
+
+    showConnectionStatus(message, type) {
+        if (!this.elements.connectionStatus) return;
+        
+        this.elements.connectionStatus.textContent = message;
+        this.elements.connectionStatus.className = `connection-status ${type}`;
+        
+        if (type === 'success') {
+            setTimeout(() => {
+                this.elements.connectionStatus.textContent = '';
+                this.elements.connectionStatus.className = 'connection-status';
+            }, 3000);
+        }
+    }
+
+    showError(message) {
+        if (this.elements.errorDisplay) {
+            this.elements.errorDisplay.textContent = message;
+            this.elements.errorDisplay.style.display = 'block';
+            
+            setTimeout(() => {
+                this.elements.errorDisplay.style.display = 'none';
+            }, 5000);
+        } else {
+            alert(message);
+        }
+    }
+
+    updateSubmissionStatus(message) {
+        if (this.elements.submissionStatus) {
+            this.elements.submissionStatus.textContent = message;
+        }
+    }
+
+    restoreGameState(data) {
+        // Implement game state restoration based on current phase
+        // This helps with reconnection scenarios
+        switch (data.gameState) {
+            case 'waiting':
+                this.showScreen('lobby');
+                break;
+            case 'submitting':
+                // Restore submission phase if not submitted yet
+                break;
+            case 'voting':
+                // Restore voting phase if not voted yet
+                break;
+            // ... other states
+        }
+    }
+
+    // ... (rest of the game methods similar to original but with enhanced error handling and state management)
+
     showScreen(screenName) {
         document.querySelectorAll('.screen').forEach(screen => {
             screen.classList.remove('active');
         });
         
-        this.elements[screenName + 'Screen'].classList.add('active');
+        if (this.elements[screenName + 'Screen']) {
+            this.elements[screenName + 'Screen'].classList.add('active');
+        }
         this.currentScreen = screenName;
     }
-    
-    showError(message) {
-        this.elements.loginError.textContent = message;
-        setTimeout(() => {
-            this.elements.loginError.textContent = '';
-        }, 5000);
-    }
-    
+
     updateHostControls() {
-        if (this.isHost) {
-            this.elements.startGameButton.style.display = 'block';
-            document.querySelector('.waiting-message').style.display = 'none';
-        } else {
-            this.elements.startGameButton.style.display = 'none';
-            document.querySelector('.waiting-message').style.display = 'block';
+        if (this.elements.startGameButton) {
+            this.elements.startGameButton.style.display = this.isHost ? 'block' : 'none';
+        }
+        
+        const waitingMessage = document.querySelector('.waiting-message');
+        if (waitingMessage) {
+            waitingMessage.style.display = this.isHost ? 'none' : 'block';
         }
     }
-    
+
     updatePlayersList(players) {
+        if (!this.elements.playersList) return;
+        
         this.elements.playersList.innerHTML = '';
         players.forEach(playerName => {
             const li = document.createElement('li');
             li.textContent = playerName;
+            if (playerName === this.user.username) {
+                li.classList.add('current-user');
+            }
             this.elements.playersList.appendChild(li);
         });
     }
-    
+
+    showRoomInfo() {
+        const roomInfo = document.getElementById('roomInfo');
+        console.log('showRoomInfo called, roomInfo element:', roomInfo);
+        if (roomInfo) {
+            roomInfo.style.display = 'block';
+            console.log('Room info displayed');
+        } else {
+            console.error('roomInfo element not found');
+        }
+    }
+
     startSubmissionPhase(data) {
+        console.log('Starting submission phase with data:', data);
         this.showScreen('game');
+        console.log('Switched to game screen');
         this.showPhase('submission');
+        console.log('Switched to submission phase');
         
         this.elements.roundNumber.textContent = `Round ${data.round}`;
         this.elements.gamePhase.textContent = 'Submission Phase';
@@ -266,7 +530,7 @@ class AcrophobiaGame {
         this.elements.submitButton.disabled = false;
         this.elements.submitButton.textContent = 'Submit';
         this.hasSubmitted = false;
-        document.querySelector('.submission-status').textContent = '';
+        this.updateSubmissionStatus('');
         
         this.startTimer(data.timeLimit);
     }
@@ -322,7 +586,7 @@ class AcrophobiaGame {
         this.elements.faceoffAcronym.textContent = data.acronym;
         this.elements.faceoffPlayers.textContent = data.players.join(' vs ');
         
-        const currentPlayerName = this.elements.playerNameInput.value.trim();
+        const currentPlayerName = this.user.username;
         this.isFaceoffPlayer = data.players.includes(currentPlayerName);
         
         if (this.isFaceoffPlayer) {
@@ -371,15 +635,25 @@ class AcrophobiaGame {
     }
     
     showPhase(phaseName) {
+        console.log('showPhase called with:', phaseName);
         document.querySelectorAll('.phase').forEach(phase => {
             phase.style.display = 'none';
         });
         
-        this.elements[phaseName + 'Phase'].style.display = 'block';
+        const phaseElement = this.elements[phaseName + 'Phase'];
+        console.log('Phase element:', phaseElement);
+        if (phaseElement) {
+            phaseElement.style.display = 'block';
+            console.log('Set phase display to block:', phaseName + 'Phase');
+        } else {
+            console.error('Phase element not found:', phaseName + 'Phase');
+        }
         this.currentPhase = phaseName;
     }
     
     updateScores(scores) {
+        if (!this.elements.scoresDisplay) return;
+        
         this.elements.scoresDisplay.innerHTML = '';
         
         Object.entries(scores)
@@ -396,11 +670,15 @@ class AcrophobiaGame {
         this.clearTimer();
         
         let timeLeft = seconds;
-        this.elements.timeRemaining.textContent = this.formatTime(timeLeft);
+        if (this.elements.timeRemaining) {
+            this.elements.timeRemaining.textContent = this.formatTime(timeLeft);
+        }
         
         this.timer = setInterval(() => {
             timeLeft--;
-            this.elements.timeRemaining.textContent = this.formatTime(timeLeft);
+            if (this.elements.timeRemaining) {
+                this.elements.timeRemaining.textContent = this.formatTime(timeLeft);
+            }
             
             if (timeLeft <= 0) {
                 this.clearTimer();
@@ -413,7 +691,9 @@ class AcrophobiaGame {
             clearInterval(this.timer);
             this.timer = null;
         }
-        this.elements.timeRemaining.textContent = '--';
+        if (this.elements.timeRemaining) {
+            this.elements.timeRemaining.textContent = '--';
+        }
     }
     
     formatTime(seconds) {
@@ -423,6 +703,7 @@ class AcrophobiaGame {
     }
 }
 
+// Initialize the enhanced game when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-    new AcrophobiaGame();
+    new AcroMatchGame();
 });

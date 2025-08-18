@@ -3,41 +3,49 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acrophobia - The Acronym Game</title>
+    <title>AcroMatch - The Acronym Game</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <div id="app">
         <header>
-            <h1>🎯 ACROPHOBIA</h1>
+            <h1>🎯 ACROMATCH</h1>
             <p>The Ultimate Acronym Challenge</p>
+            <div id="userInfo" class="user-info">
+                <span>Welcome, <strong id="username"></strong>!</span>
+                <span id="userStats" class="user-stats"></span>
+                <button id="logoutButton" class="logout-button">Logout</button>
+            </div>
+            <div id="connectionStatus" class="connection-status"></div>
         </header>
 
-        <div id="loginScreen" class="screen active">
-            <div class="login-form">
-                <h2>Join the Game</h2>
-                <input type="text" id="playerName" placeholder="Enter your name" maxlength="20">
-                <input type="text" id="roomId" placeholder="Room ID (optional)" maxlength="20">
-                <button id="joinButton">Join Game</button>
-                <div id="loginError" class="error"></div>
-            </div>
-        </div>
+        <div id="errorDisplay" class="error-display" style="display: none;"></div>
 
-        <div id="lobbyScreen" class="screen">
+        <div id="lobbyScreen" class="screen active">
             <div class="lobby">
-                <div class="room-info">
+                <div class="room-controls">
+                    <div class="room-actions">
+                        <button id="createRoomButton" class="primary-button">Create New Room</button>
+                        <div class="join-room">
+                            <input type="text" id="roomIdInput" placeholder="Enter Room ID" maxlength="8">
+                            <button id="joinRoomButton" class="secondary-button">Join Room</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="roomInfo" class="room-info" style="display: none;">
                     <h2>Room: <span id="currentRoom"></span></h2>
                     <p>Players: <span id="playerCount">0</span>/11</p>
-                </div>
-                
-                <div class="players-list">
-                    <h3>Players in Room:</h3>
-                    <ul id="playersList"></ul>
-                </div>
-                
-                <div class="lobby-actions">
-                    <button id="startGameButton" class="host-only" style="display: none;">Start Game</button>
-                    <p class="waiting-message">Waiting for host to start the game...</p>
+                    
+                    <div class="players-list">
+                        <h3>Players in Room:</h3>
+                        <ul id="playersList"></ul>
+                    </div>
+                    
+                    <div class="lobby-actions">
+                        <button id="startGameButton" class="host-only start-button" style="display: none;">Start Game</button>
+                        <p class="waiting-message">Waiting for host to start the game...</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -70,12 +78,13 @@
                     <div class="submission-form">
                         <textarea id="submissionInput" placeholder="Type your acronym expansion here..." maxlength="200"></textarea>
                         <button id="submitButton">Submit</button>
-                        <div class="submission-status"></div>
+                        <div id="submissionStatus" class="submission-status"></div>
                     </div>
                 </div>
 
                 <div id="votingPhase" class="phase" style="display: none;">
                     <h2>Vote for your favorite!</h2>
+                    <p class="voting-instructions">Choose the best acronym expansion. You cannot vote for your own submission.</p>
                     <div id="submissionsList" class="submissions-list"></div>
                 </div>
 
@@ -109,13 +118,21 @@
                 <div id="winnerPhase" class="phase" style="display: none;">
                     <h2>🎉 GAME WINNER! 🎉</h2>
                     <div id="winnerDisplay"></div>
-                    <button id="newGameButton">New Game</button>
+                    <button id="newGameButton">Return to Lobby</button>
                 </div>
+            </div>
+        </div>
+
+        <div id="reconnectingOverlay" class="overlay" style="display: none;">
+            <div class="overlay-content">
+                <div class="loading-spinner"></div>
+                <h3>Reconnecting...</h3>
+                <p>Please wait while we restore your connection.</p>
             </div>
         </div>
     </div>
 
-    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <script src="game.js"></script>
 </body>
 </html>
